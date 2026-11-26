@@ -105,3 +105,6 @@
 }
 @media(prefers-reduced-motion:reduce) { .photo-arrow { transition: none; } }
 @media print { #photo-viewer, .viewer-entry, .photo-modes, .photo-expand-label { display: none !important; } }
+
+.prototype-archive-label { margin: 1.1rem 0 .4rem; }
+#photo-original-link[hidden], #photo-viewer-source[hidden] { display: none; }
