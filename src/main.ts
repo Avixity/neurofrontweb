@@ -23,7 +23,7 @@ const viewButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-view
 const partButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-component]')];
 const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-sensor]')];
 let scene: DeviceScene | undefined;
-let paused = motionPreference.matches, expanded = false, mobile = innerWidth <= 760, photoOpen = false, galleryVisible = false;
+let paused = motionPreference.matches, expanded = false, mobile = innerWidth <= 760, galleryVisible = false;
 const viewerControls = initViewerControls(() => scene, () => expanded);
 let manualView = '', selected: ComponentKey | null = null, lastScroll = scrollY;
 let activeSensor = 'electrical';
@@ -40,11 +40,7 @@ let stageRect = { x: 0, y: 80, width: 1, height: 1, scale: 1 };
 let targetRect = { ...stageRect };
 let currentState: StoryState = { reveal: 0, sensor: 0, dock: 0 };
 const opening = initOpening(() => stageRect, () => { stateDirty = true; schedule(); });
-initGallery(open => {
-  photoOpen = open;
-  graphs.setPaused(paused || expanded || !panel.hidden || photoOpen);
-  stateDirty = true; schedule();
-});
+const gallery = initGallery(paused);
 
 function closeMenu() {
   mobileNav.hidden = true; menuButton.setAttribute('aria-expanded', 'false'); menuButton.setAttribute('aria-label', 'Open navigation');
@@ -62,7 +58,8 @@ function setPaused(value: boolean) {
   motionButton.setAttribute('aria-pressed', String(value)); motionButton.textContent = value ? 'Resume motion' : 'Pause motion';
   graphMotionButton.setAttribute('aria-pressed', String(value)); graphMotionButton.textContent = motionButton.textContent;
   if (value) opening.skip();
-  graphs.setPaused(value || expanded || !panel.hidden || photoOpen); scene?.setPaused(value); stateDirty = true; schedule();
+  gallery.setMotionPaused(value);
+  graphs.setPaused(value || expanded || !panel.hidden); scene?.setPaused(value); stateDirty = true; schedule();
 }
 motionButton.addEventListener('click', () => setPaused(!paused));
 graphMotionButton.addEventListener('click', () => setPaused(!paused));
@@ -122,7 +119,7 @@ function showComponent(part: ComponentKey, focus = true) {
 function closeComponent(restore = true) {
   panel.hidden = true; selected = null; scene?.select(null);
   document.body.classList.remove('component-open');
-  graphs.setPaused(paused || expanded || photoOpen);
+  graphs.setPaused(paused || expanded);
   needsMeasure = true; stateDirty = true; schedule();
   partButtons.forEach(button => button.setAttribute('aria-pressed', 'false'));
   if (restore && panelOrigin?.isConnected && !panelOrigin.closest('[hidden]')) panelOrigin.focus({ preventScroll: true });
@@ -150,7 +147,7 @@ function closeViewer() {
   document.body.classList.remove('viewer-open'); document.body.style.overflow = '';
   ['main', '.site-header', 'footer'].forEach(selector => $(selector).inert = false);
   scene?.setExpanded(false); viewerControls.sync(); needsMeasure = true; stateDirty = true; schedule();
-  graphs.setPaused(paused || photoOpen);
+  graphs.setPaused(paused);
   dockButton.setAttribute('aria-expanded', 'false');
   requestAnimationFrame(() => (viewerOrigin?.isConnected ? viewerOrigin : dockButton).focus({ preventScroll: true }));
 }
@@ -264,7 +261,7 @@ function update(time: number) {
   document.body.classList.toggle('model-docking', dock > .05 && !expanded);
   dockButton.hidden = !docked || galleryVisible || document.body.dataset.sceneState !== 'ready';
   dockButton.style.width = `${dockActionWidth}px`;
-  const visible = !photoOpen && (expanded || !(galleryVisible && docked) && (currentState.dock > 0 || y < layout.end));
+  const visible = expanded || !(galleryVisible && docked) && (currentState.dock > 0 || y < layout.end);
   if (visible !== sceneVisible) { sceneVisible = visible; scene?.setVisible(visible); }
   if (stateDirty && !opening.active) {
     if (currentState.dock > .05 && !expanded && !panel.hidden) closeComponent(false);
@@ -331,4 +328,4 @@ motionButton.setAttribute('aria-pressed', String(paused)); motionButton.textCont
 graphMotionButton.setAttribute('aria-pressed', String(paused)); graphMotionButton.textContent = motionButton.textContent;
 schedule();
 requestAnimationFrame(() => { void startScene(); });
-window.addEventListener('pagehide', event => { if (!event.persisted) { scene?.dispose(); graphs.dispose(); viewerControls.dispose(); layoutObserver.disconnect(); galleryObserver.disconnect(); } });
+window.addEventListener('pagehide', event => { if (!event.persisted) { scene?.dispose(); graphs.dispose(); viewerControls.dispose(); layoutObserver.disconnect(); galleryObserver.disconnect(); gallery.dispose(); } });
